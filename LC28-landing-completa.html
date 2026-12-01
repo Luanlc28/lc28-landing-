@@ -834,6 +834,15 @@ html{background:#0B1824}
 .iphone::before{content:"";position:absolute;inset:11px;border-radius:34px;z-index:3;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.04) 28%,transparent 42%)}
 .iphone::after{content:"";position:absolute;left:-3px;top:96px;width:3px;height:26px;border-radius:2px 0 0 2px;background:#33475A;box-shadow:0 44px 0 #33475A,0 0 0 0 transparent,calc(236px + 3px) 30px 0 #33475A}
 .iphone .ap{box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+/* Aviso de cookies (LGPD): só aparece quando há pixel Meta ou GA4 configurado */
+.ck{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;max-width:560px;margin:0 auto;padding:16px;border-radius:14px;background:var(--graphite);color:#F8FAFC;box-shadow:0 14px 32px -12px rgba(11,24,36,.7);font-size:15px;line-height:1.5}
+.ck p{margin:0 0 12px}
+.ck a{color:#8FB3C9}
+.ck-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ck-acts .btn{min-height:44px;flex:1 1 140px}
+.ck-no{background:transparent;color:#F8FAFC;border:1px solid rgba(248,250,252,.35)}
+.ck-yes{background:#F8FAFC;color:#0F1F2E}
+@media(min-width:960px){.ck{left:24px;right:auto;bottom:24px}}
 </style>
 
 <header class="topbar">
@@ -1132,6 +1141,10 @@ html{background:#0B1824}
     </div>
   </div>
 </footer>
+<div class="ck" id="ck" role="region" aria-label="Aviso de cookies" hidden>
+  <p>Usamos cookies do Meta e do Google para medir os anúncios e saber quais trazem contatos. Você escolhe. <a href="politica-de-privacidade.html#cookies">Saiba mais</a></p>
+  <div class="ck-acts"><button type="button" class="btn ck-no" id="ck-no">Recusar</button><button type="button" class="btn ck-yes" id="ck-yes">Aceitar</button></div>
+</div>
 <a class="m-cta" id="m-cta" href="#briefing" data-start="" aria-hidden="true" tabindex="-1">Fazer diagnóstico grátis <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1146,8 +1159,17 @@ html{background:#0B1824}
 // Enquanto estiver vazio, o botão abre o WhatsApp sem destinatário e a página mostra um aviso.
 const WHATSAPP_NUMBER = "5521970611412";
 
-// [PENDENTE] CNPJ da LC28 para o rodapé. Ex.: "12.345.678/0001-90". Vazio = não aparece.
-const CNPJ = "";
+// CNPJ da LC28 para o rodapé. Vazio = não aparece.
+const CNPJ = "61.706.392/0001-01";
+
+// Rastreamento de anúncios (padrão LC28). Vazio = não carrega.
+// [PENDENTE] Troque os marcadores pelos IDs reais. Pixel: Gerenciador de Eventos > Fontes de dados (só números).
+// GA4: Admin > Fluxos de dados (começa com G-). Com pelo menos um preenchido, o aviso de cookies aparece.
+const TRACK = {
+  META_PIXEL_ID: "1668683394755970",
+  GA4_ID: "",          // ex.: "G-XXXXXXXXXX"
+  WHATSAPP: WHATSAPP_NUMBER,
+};
 
 // [PENDENTE] Mensalidade de hospedagem e manutenção. Ex.: "R$ 99". Vazio = "valor fixo na proposta".
 const MENSALIDADE_HOSPEDAGEM = "";
@@ -1161,6 +1183,86 @@ const LEADS_KEY = "sb_publishable_z_c5ebn27hy6itbpU_NRvQ_RvH1lyiU";
 // [PENDENTE] Mensalidade fixa da gestão de tráfego. Ex.: "R$ 1.500". Vazio mostra "sob consulta".
 const MENSALIDADE_TRAFEGO = "A partir de R$ 1.500";
 
+/* ==========================================================
+   Rastreamento: UTMs, aviso de cookies, pixel Meta e GA4
+   ========================================================== */
+// UTMs e IDs de clique da URL ficam guardados na sessão, para não se perderem ao navegar pela página.
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
+const UTM = (function () {
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem("lc28_utm") || "{}") || {}; } catch (e) {}
+  const q = new URLSearchParams(location.search), novo = {};
+  UTM_KEYS.forEach(k => { const v = q.get(k); if (v) novo[k] = v.slice(0, 200); });
+  const u = Object.keys(novo).length ? novo : saved; // visita nova com UTM substitui a anterior
+  try { sessionStorage.setItem("lc28_utm", JSON.stringify(u)); } catch (e) {}
+  return u;
+})();
+// Texto curto da origem, no fim da mensagem do WhatsApp: [origem: campanha/conteúdo]
+function origemTag() {
+  const partes = [UTM.utm_campaign || UTM.utm_source, UTM.utm_content].filter(Boolean);
+  return partes.length ? `[origem: ${partes.join("/")}]` : "";
+}
+
+const CONSENT_KEY = "lc28_cookies";
+const temRastreio = !!(TRACK.META_PIXEL_ID || TRACK.GA4_ID);
+let rastreioOn = false;
+function getConsent() { try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; } }
+function setConsent(v) { try { localStorage.setItem(CONSENT_KEY, v); } catch (e) {} }
+
+function loadTracking() {
+  if (rastreioOn || !temRastreio) return;
+  rastreioOn = true;
+  if (TRACK.META_PIXEL_ID) {
+    !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v;
+      s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+    fbq("init", TRACK.META_PIXEL_ID);
+    fbq("track", "PageView");
+  }
+  if (TRACK.GA4_ID) {
+    const g = document.createElement("script"); g.async = true; g.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(TRACK.GA4_ID);
+    document.head.appendChild(g);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag("js", new Date());
+    gtag("config", TRACK.GA4_ID); // page_view automático, já com as UTMs da URL
+  }
+}
+// Dispara o mesmo evento no Meta e no GA4. Sem aceite ou sem ID, não faz nada.
+function track(meta, ga, params = {}) {
+  if (!rastreioOn) return;
+  if (meta && window.fbq) fbq("track", meta, params);
+  if (ga && window.gtag) gtag("event", ga, { ...params, ...UTM });
+}
+
+(function cookieBanner() {
+  if (!temRastreio) return;
+  const c = getConsent();
+  if (c === "sim") { loadTracking(); return; }
+  if (c === "nao") return;
+  const box = document.getElementById("ck"); if (!box) return;
+  box.hidden = false;
+  const fechar = v => { setConsent(v); box.hidden = true; if (v === "sim") loadTracking(); };
+  document.getElementById("ck-yes").addEventListener("click", () => fechar("sim"));
+  document.getElementById("ck-no").addEventListener("click", () => fechar("nao"));
+})();
+
+// Clique em qualquer botão de WhatsApp: Contact / contact_whatsapp
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href*="wa.me/"], a[href*="api.whatsapp.com"], #wa-btn');
+  if (a) track("Contact", "contact_whatsapp", { local: a.id || a.className || "link" });
+}, true);
+
+// Rolou 75% da página: scroll_75 (só GA4), uma vez por visita
+(function () {
+  let feito = false;
+  addEventListener("scroll", () => {
+    if (feito) return;
+    const h = document.documentElement, fim = h.scrollHeight - innerHeight;
+    if (fim > 0 && scrollY / fim >= 0.75) { feito = true; track(null, "scroll_75"); }
+  }, { passive: true });
+})();
+
 // Salva o diagnóstico no Supabase. Chamado ao abrir o WhatsApp (canal "whatsapp", antes do envio,
 // para não perder quem desiste no app) e no botão de envio pelo site (canal "site").
 // fetch com keepalive: a gravação termina mesmo se a página trocar para o WhatsApp.
@@ -1168,7 +1270,6 @@ let lastSaved = "";
 function onBriefingSubmit(payload, canal = "whatsapp") {
   const a = payload.answers, key = canal + payload.message;
   if (key === lastSaved) return Promise.resolve({ ok: true }); // mesmo resumo, mesmo canal: não duplica
-  const q = new URLSearchParams(location.search);
   const body = JSON.stringify({
     canal,
     nome: String(a.nome || "").slice(0, 200) || null,
@@ -1176,10 +1277,13 @@ function onBriefingSubmit(payload, canal = "whatsapp") {
     servicos: payload.services.slice(0, 20),
     mensagem: payload.message.slice(0, 10000),
     respostas: a,
-    origem: [q.get("utm_source"), q.get("utm_campaign"), document.referrer].filter(Boolean).join(" · ").slice(0, 500) || null,
+    origem: [...UTM_KEYS.filter(k => UTM[k]).map(k => `${k}=${UTM[k]}`), document.referrer].filter(Boolean).join(" · ").slice(0, 500) || null,
   });
   return fetch(LEADS_URL, { method: "POST", keepalive: true, headers: { apikey: LEADS_KEY, "Content-Type": "application/json", Prefer: "return=minimal" }, body })
-    .then(r => { if (r.ok) lastSaved = key; return r; });
+    .then(r => {
+      if (r.ok) { lastSaved = key; track("Lead", "generate_lead", { canal, servicos: payload.services.join(", ").slice(0, 100) }); } // Lead só depois de gravar
+      return r;
+    });
 }
 
 // [PENDENTE] Cases autorizados. Troque os placeholders pelos dados reais e defina image (URL do print).
@@ -1520,6 +1624,7 @@ function buildMessage() {
   add("Prazo e faixa de investimento", [S.prazo && `prazo ${S.prazo.toLowerCase()}`, S.investimento && `investimento ${S.investimento.toLowerCase()}`].filter(Boolean).join(" · "));
   add("Site ou perfil", S.presenca);
   L.push("", "Quero conversar sobre o próximo passo.");
+  if (origemTag()) L.push("", origemTag());
   return L.join("\n");
 }
 function waUrl(msg) { return `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`; }
