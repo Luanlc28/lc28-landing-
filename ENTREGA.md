@@ -3,10 +3,10 @@
 ## IDs
 | Ferramenta | ID | Onde fica |
 |---|---|---|
-| Pixel Meta | **[PENDENTE]** | `index.html`, bloco `TRACK.META_PIXEL_ID` |
+| Pixel Meta | 1668683394755970 | `index.html`, bloco `TRACK.META_PIXEL_ID` |
 | GA4 | **[PENDENTE]** | `index.html`, bloco `TRACK.GA4_ID` |
 
-Enquanto os dois estiverem vazios, nada de rastreamento carrega e o aviso de cookies não aparece.
+Enquanto um ID estiver vazio, aquela ferramenta não carrega. O aviso de cookies aparece porque o pixel já está preenchido.
 
 ## O que mede
 | Ação | Meta | GA4 |
