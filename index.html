@@ -1728,7 +1728,7 @@ function next() {
   const list = screens();
   if (!list[cur].valid()) { render(); const f = body.querySelector(".invalid input, .invalid textarea"); if (f) f.focus(); return; }
   if (returnToReview) return toReview();
-  if (cur === 0) trackUmaVez("diag_inicio", "IniciouDiagnostico", "form_start", { objetivo: S.objetivo });
+  trackUmaVez("diag_inicio", "IniciouDiagnostico", "form_start", { objetivo: S.objetivo }); // 1º avanço, mesmo para quem volta com rascunho salvo
   if (cur + 1 === list.length - 1) trackUmaVez("diag_revisao", "DiagnosticoRevisao", "form_review", { servicos: S.servicos.map(svcName).join(", ").slice(0, 100) });
   go(cur + 1);
 }
