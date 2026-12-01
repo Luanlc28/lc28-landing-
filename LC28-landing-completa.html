@@ -1229,10 +1229,18 @@ function loadTracking() {
   }
 }
 // Dispara o mesmo evento no Meta e no GA4. Sem aceite ou sem ID, não faz nada.
+// Evento padrão do Meta (PageView, Contact, Lead, ViewContent) usa "track"; nome próprio usa "trackCustom".
+const META_PADRAO = ["PageView", "Contact", "Lead", "ViewContent", "Schedule", "Purchase"];
 function track(meta, ga, params = {}) {
   if (!rastreioOn) return;
-  if (meta && window.fbq) fbq("track", meta, params);
+  if (meta && window.fbq) fbq(META_PADRAO.includes(meta) ? "track" : "trackCustom", meta, params);
   if (ga && window.gtag) gtag("event", ga, { ...params, ...UTM });
+}
+// Mesmo evento só uma vez por visita (aba aberta).
+const jaFoi = new Set();
+function trackUmaVez(chave, meta, ga, params) {
+  if (!rastreioOn || jaFoi.has(chave)) return;
+  jaFoi.add(chave); track(meta, ga, params);
 }
 
 (function cookieBanner() {
@@ -1251,6 +1259,19 @@ function track(meta, ga, params = {}) {
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest('a[href*="wa.me/"], a[href*="api.whatsapp.com"], #wa-btn');
   if (a) track("Contact", "contact_whatsapp", { local: a.id || a.className || "link" });
+}, true);
+
+// Viu a seção de preços: ViewContent / view_pricing, uma vez por visita
+(function () {
+  const sec = document.getElementById("investimento"); if (!sec || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { trackUmaVez("precos", "ViewContent", "view_pricing", { content_name: "Investimento" }); io.disconnect(); } }, { threshold: 0.4 });
+  io.observe(sec);
+})();
+
+// Clique no Instagram: CliqueInstagram / click_instagram
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href*="instagram.com"]');
+  if (a) track("CliqueInstagram", "click_instagram", { local: a.closest("footer") ? "rodape" : "pagina" });
 }, true);
 
 // Rolou 75% da página: scroll_75 (só GA4), uma vez por visita
@@ -1707,6 +1728,8 @@ function next() {
   const list = screens();
   if (!list[cur].valid()) { render(); const f = body.querySelector(".invalid input, .invalid textarea"); if (f) f.focus(); return; }
   if (returnToReview) return toReview();
+  if (cur === 0) trackUmaVez("diag_inicio", "IniciouDiagnostico", "form_start", { objetivo: S.objetivo });
+  if (cur + 1 === list.length - 1) trackUmaVez("diag_revisao", "DiagnosticoRevisao", "form_review", { servicos: S.servicos.map(svcName).join(", ").slice(0, 100) });
   go(cur + 1);
 }
 /* Volta para a revisão, mas antes leva a pessoa a qualquer tela que ficou sem resposta (ex.: um serviço novo). */
@@ -1714,6 +1737,7 @@ function toReview() {
   const list = screens();
   for (let i = 0; i < list.length - 1; i++) { errors = {}; if (!list[i].valid()) { errors = {}; go(i); return; } }
   returnToReview = false;
+  trackUmaVez("diag_revisao", "DiagnosticoRevisao", "form_review", { servicos: S.servicos.map(svcName).join(", ").slice(0, 100) });
   go(list.length - 1);
 }
 
@@ -1770,6 +1794,7 @@ $("#briefing").addEventListener("click", e => {
     const msg = buildMessage();
     const done = () => { t.textContent = "Mensagem copiada"; setTimeout(() => t.textContent = "Copiar mensagem", 2200); };
     const fallback = () => { const r = document.createRange(); r.selectNodeContents($("#msg-preview")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); t.textContent = "Texto selecionado. Copie com o menu do aparelho."; };
+    track(null, "copy_message");
     try { navigator.clipboard.writeText(msg).then(done, fallback); } catch (err) { fallback(); }
   }
 });
@@ -1790,6 +1815,7 @@ function startWith(service) {
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-start],[data-pick]"); if (!a) return;
   e.preventDefault();
+  track("CliqueDiagnostico", "cta_diagnostico", { origem: a.dataset.pick ? "segmento:" + a.dataset.pick : (a.closest("section,header,footer,nav") || a).id || a.className || "botao" });
   startWith(a.dataset.pick || "");
 });
 
