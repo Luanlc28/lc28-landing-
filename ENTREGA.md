@@ -14,6 +14,12 @@ Enquanto um ID estiver vazio, aquela ferramenta não carrega. O aviso de cookies
 | Página carregada | `PageView` | `page_view` (automático) |
 | Clique em botão de WhatsApp | `Contact` | `contact_whatsapp` |
 | Diagnóstico gravado (site ou WhatsApp) | `Lead` | `generate_lead` |
+| Viu a seção de preços (#investimento) | `ViewContent` | `view_pricing` |
+| Clique em "Fazer diagnóstico" ou card de segmento | `CliqueDiagnostico` (custom) | `cta_diagnostico` |
+| Passou da 1ª pergunta do diagnóstico | `IniciouDiagnostico` (custom) | `form_start` |
+| Chegou na revisão do diagnóstico | `DiagnosticoRevisao` (custom) | `form_review` |
+| Clique no Instagram | `CliqueInstagram` (custom) | `click_instagram` |
+| Copiou a mensagem do diagnóstico | — | `copy_message` |
 | Rolou 75% da página | — | `scroll_75` |
 
 `Lead` só dispara depois que o Supabase confirma a gravação.
@@ -31,3 +37,7 @@ Enquanto um ID estiver vazio, aquela ferramenta não carrega. O aviso de cookies
 - Escolha lembrada ao recarregar.
 
 **Falta:** com os IDs reais, conferir no Meta Pixel Helper e no GA4 DebugView em produção.
+
+
+## Teste dos eventos novos (01/12/2026, desktop 1366px e celular 390px)
+Pixel 1668683394755970 simulado: PageView, ViewContent, CliqueDiagnostico, IniciouDiagnostico, CliqueInstagram e Contact uma vez cada, sem erros no console. Lead segue disparando só depois da gravação no Supabase.
